@@ -88,17 +88,23 @@ ceiling.visible = false;
 ceiling.castShadow = false; // never blocks the sun, visible or not
 scene.add(ceiling);
 
-// 0.5 m reference grid drawn as lines (cheap, crisp)
+// reference grid: solid lines every 1 m, faint half-metre subdivisions
 const gridGroup = new THREE.Group();
 {
-  const g = new THREE.BufferGeometry();
-  const v = [];
-  for (let x = Math.floor(box.min.x); x <= Math.ceil(box.max.x); x += 0.5) v.push(x, 0, box.min.y, x, 0, box.max.y);
-  for (let z = Math.floor(box.min.y); z <= Math.ceil(box.max.y); z += 0.5) v.push(box.min.x, 0, z, box.max.x, 0, z);
-  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x6f6f6f, transparent: true, opacity: 0.22 }));
-  lines.position.y = 0.004;
-  gridGroup.add(lines);
+  const metre = [], half = [];
+  const x0 = Math.floor(box.min.x), x1 = Math.ceil(box.max.x);
+  const z0 = Math.floor(box.min.y), z1 = Math.ceil(box.max.y);
+  const near = (v) => Math.abs(v - Math.round(v)) < 1e-6; // integer metre?
+  for (let x = x0; x <= x1 + 1e-6; x += 0.5) (near(x) ? metre : half).push(x, 0, box.min.y, x, 0, box.max.y);
+  for (let z = z0; z <= z1 + 1e-6; z += 0.5) (near(z) ? metre : half).push(box.min.x, 0, z, box.max.x, 0, z);
+  const mk = (arr, color, opacity) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity }));
+    l.position.y = 0.004;
+    return l;
+  };
+  gridGroup.add(mk(metre, 0x8a8a86, 0.38), mk(half, 0x6f6f6f, 0.14));
 }
 scene.add(gridGroup);
 

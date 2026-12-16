@@ -1,0 +1,5 @@
+[     455ms] [ERROR] Failed to load resource: the server responded with a status of 404 (File not found) @ http://localhost:8081/favicon.ico:1
+[     465ms] [WARNING] [.WebGL-0x234002fa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://localhost:8081/index.html:1
+[     504ms] [WARNING] [.WebGL-0x234002fa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://localhost:8081/index.html:1
+[     548ms] [WARNING] [.WebGL-0x234002fa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels @ http://localhost:8081/index.html:1
+[     582ms] [WARNING] [.WebGL-0x234002fa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat) @ http://localhost:8081/index.html:1
