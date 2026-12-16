@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GD309 — 3D Studio Planner</title>
+<style>
+  :root {
+    --bg: #111214;
+    --panel: #1a1b1d;
+    --line: #2e3033;
+    --txt: #e6e4e0;
+    --dim: #8b8985;
+    --accent: #c8a05a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--txt);
+    font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  .panel {
+    position: absolute;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 0;
+  }
+
+  #titlebar { top: 0; left: 0; right: 0; padding: 10px 16px; border-left: none; border-right: none; border-top: none; }
+  #title { font-size: 14px; letter-spacing: 0.04em; }
+  #subtitle { color: var(--dim); font-size: 11px; }
+  #provenance { font-size: 11px; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--accent); color: var(--dim); }
+  #provenance[data-state="placeholder"] { border-left-color: #a04b3c; color: #c98d80; }
+
+  #tools { left: 16px; top: 84px; width: 208px; padding: 10px; }
+  .group { margin-bottom: 12px; }
+  .group:last-child { margin-bottom: 0; }
+  .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim); margin-bottom: 6px; }
+  button {
+    display: block;
+    width: 100%;
+    background: #232527;
+    color: var(--txt);
+    border: 1px solid var(--line);
+    border-radius: 0;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+    margin-bottom: 4px;
+  }
+  button:hover { border-color: #4a4d51; background: #2a2c2f; }
+  button:active { background: #313335; }
+  button .k { float: right; color: var(--dim); font-size: 10px; }
+
+  #hud { right: 16px; top: 84px; width: 214px; padding: 10px; font-size: 11px; }
+  #hud .row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #232527; }
+  #hud .row:last-child { border-bottom: none; }
+  #hud .k { color: var(--dim); }
+  #measure-out { color: var(--accent); }
+
+  #hint { left: 16px; bottom: 16px; padding: 8px 12px; color: var(--dim); font-size: 11px; max-width: 420px; }
+  #hint b { color: var(--txt); font-weight: 500; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div id="titlebar" class="panel">
+  <div id="title">GD309</div>
+  <div id="subtitle">loading…</div>
+  <div id="provenance">reading plan…</div>
+</div>
+
+<div id="tools" class="panel">
+  <div class="group">
+    <div class="label">View</div>
+    <button id="btn-cutaway">Cutaway orbit<span class="k">1</span></button>
+    <button id="btn-interior">Stand inside</button>
+    <button id="btn-top">Top / plan</button>
+    <button id="btn-walk">Walk (WASD)</button>
+  </div>
+  <div class="group">
+    <div class="label">Scene</div>
+    <button id="btn-ceiling">Ceiling</button>
+    <button id="btn-grid">Floor grid</button>
+    <button id="btn-figure">Human scale</button>
+    <button id="btn-measure">Measure</button>
+  </div>
+  <div class="group">
+    <div class="label">Add</div>
+    <button data-add="table">Table 1.8×0.8</button>
+    <button data-add="worktop">Worktop 2.4×0.7</button>
+    <button data-add="shelf">Shelving 1.0×0.35</button>
+    <button data-add="desk">Desk 1.4×0.7</button>
+    <button data-add="sofa">Sofa 2.0×0.9</button>
+    <button data-add="easel">Easel</button>
+    <button data-add="plant">Plant</button>
+    <button data-add="saw">Machine 1.2×0.8</button>
+    <button id="btn-wall">Stud wall 3.0 m — click 2 pts</button>
+    <button id="btn-halfwall">Half wall 1.2 m — click 2 pts</button>
+  </div>
+  <div class="group">
+    <div class="label">Reset</div>
+    <button id="btn-clear">Clear furniture</button>
+    <button id="btn-reset-plan">Reload plan.json</button>
+  </div>
+</div>
+
+<div id="hud" class="panel">
+  <div class="row"><span class="k">ceiling</span><span id="h-ceil">—</span></div>
+  <div class="row"><span class="k">floor area</span><span id="h-area">—</span></div>
+  <div class="row"><span class="k">footprint</span><span id="h-foot">—</span></div>
+  <div class="row"><span class="k">measure</span><span id="measure-out">—</span></div>
+</div>
+
+<div id="hint" class="panel">
+  <b>drag</b> empty space to orbit · <b>click</b> a piece to select · <b>drag</b> it to move ·
+  <b>R</b> rotates (Shift = 15°) · <b>Del</b> removes · <b>Esc</b> cancels tool / exits walk
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+<script type="module" src="app.js"></script>
+<script type="module">
+  // fill HUD once the planner has loaded
+  const wait = setInterval(() => {
+    const s = window.__studio;
+    if (!s) return;
+    clearInterval(wait);
+    document.getElementById('h-ceil').textContent = `${s.plan.ceiling} m`;
+    document.getElementById('h-area').textContent = s.plan.floorArea ? `${s.plan.floorArea} m²` : '—';
+    document.getElementById('h-foot').textContent = `${s.plan.footprint.length} corners`;
+  }, 100);
+</script>
+</body>
+</html>

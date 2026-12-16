@@ -1,0 +1,50 @@
+- generic [active] [ref=f11e1]:
+  - generic [ref=f11e3]:
+    - generic [ref=f11e4]: GD309 — 56.1 m²
+    - generic [ref=f11e5]: Gottlieb-Dunkel-Str. 43-44 · 3. OG Westflügel
+    - generic [ref=f11e6]: Footprint traced from the BBK Lageplan highlight (area 56.5 m² measured vs 56.10 m² listing, 0.7%). Windows/door from Grundriss detail + interior photo. Sill/head heights estimated from photo — verify on site 16.11.
+  - generic [ref=f11e7]:
+    - generic [ref=f11e8]:
+      - generic [ref=f11e9]: View
+      - button "Cutaway orbit 1" [ref=f11e10] [cursor=pointer]:
+        - text: Cutaway orbit
+        - generic [ref=f11e11]: "1"
+      - button "Stand inside" [ref=f11e12] [cursor=pointer]
+      - button "Top / plan" [ref=f11e13] [cursor=pointer]
+      - button "Walk (WASD)" [ref=f11e14] [cursor=pointer]
+    - generic [ref=f11e15]:
+      - generic [ref=f11e16]: Scene
+      - button "Ceiling" [ref=f11e17] [cursor=pointer]
+      - button "Floor grid" [ref=f11e18] [cursor=pointer]
+      - button "Human scale" [ref=f11e19] [cursor=pointer]
+      - button "Measure" [ref=f11e20] [cursor=pointer]
+    - generic [ref=f11e21]:
+      - generic [ref=f11e22]: Add
+      - button "Table 1.8×0.8" [ref=f11e23] [cursor=pointer]
+      - button "Worktop 2.4×0.7" [ref=f11e24] [cursor=pointer]
+      - button "Shelving 1.0×0.35" [ref=f11e25] [cursor=pointer]
+      - button "Desk 1.4×0.7" [ref=f11e26] [cursor=pointer]
+      - button "Sofa 2.0×0.9" [ref=f11e27] [cursor=pointer]
+      - button "Easel" [ref=f11e28] [cursor=pointer]
+      - button "Plant" [ref=f11e29] [cursor=pointer]
+      - button "Machine 1.2×0.8" [ref=f11e30] [cursor=pointer]
+      - button "Stud wall 3.0 m — click 2 pts" [ref=f11e31] [cursor=pointer]
+      - button "Half wall 1.2 m — click 2 pts" [ref=f11e32] [cursor=pointer]
+    - generic [ref=f11e33]:
+      - generic [ref=f11e34]: Reset
+      - button "Clear furniture" [ref=f11e35] [cursor=pointer]
+      - button "Reload plan.json" [ref=f11e36] [cursor=pointer]
+  - generic [ref=f11e37]:
+    - generic [ref=f11e38]:
+      - generic [ref=f11e39]: ceiling
+      - generic [ref=f11e40]: 3 m
+    - generic [ref=f11e41]:
+      - generic [ref=f11e42]: floor area
+      - generic [ref=f11e43]: 56.1 m²
+    - generic [ref=f11e44]:
+      - generic [ref=f11e45]: footprint
+      - generic [ref=f11e46]: 5 corners
+    - generic [ref=f11e47]:
+      - generic [ref=f11e48]: measure
+      - generic [ref=f11e49]: —
+  - generic [ref=f11e50]: drag empty space to orbit · click a piece to select · drag it to move · R rotates (Shift = 15°) · Del removes · Esc exits walk mode or cancels wall tool

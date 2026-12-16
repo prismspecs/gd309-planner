@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>GD309 — trace the real floorplan</title>
+<style>
+  :root { --bg:#111214; --panel:#1a1b1d; --line:#2e3033; --txt:#e6e4e0; --dim:#8b8985; --accent:#c8a05a; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:var(--bg); color:var(--txt);
+    font:13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #wrap { display:flex; height:100%; }
+  #stage { flex:1; position:relative; overflow:hidden; background:#0c0d0e; cursor:crosshair; }
+  canvas { display:block; }
+  #side { width:290px; border-left:1px solid var(--line); padding:12px; overflow-y:auto; }
+  h1 { font-size:13px; letter-spacing:0.04em; margin-bottom:2px; }
+  .sub { color:var(--dim); font-size:11px; margin-bottom:12px; }
+  .label { font-size:10px; text-transform:uppercase; letter-spacing:0.12em; color:var(--dim); margin:12px 0 6px; }
+  button, input[type=file] {
+    width:100%; background:#232527; color:var(--txt); border:1px solid var(--line); border-radius:0;
+    padding:6px 8px; font:inherit; font-size:12px; text-align:left; cursor:pointer; margin-bottom:4px;
+  }
+  button:hover { border-color:#4a4d51; background:#2a2c2f; }
+  input[type=number] { width:100%; background:#232527; color:var(--txt); border:1px solid var(--line);
+    border-radius:0; padding:6px 8px; font:inherit; font-size:12px; margin-bottom:6px; }
+  .row { display:flex; justify-content:space-between; font-size:11px; padding:3px 0; border-bottom:1px solid #232527; }
+  .row .k { color:var(--dim); }
+  .row .v { font-variant-numeric:tabular-nums; }
+  table { width:100%; border-collapse:collapse; font-size:11px; margin-top:6px; }
+  th, td { text-align:left; padding:2px 4px; border-bottom:1px solid #232527; }
+  th { color:var(--dim); font-weight:400; }
+  td.n { font-variant-numeric:tabular-nums; }
+  .ok { color:#7fb48a; } .warn { color:#c98d80; }
+  #hint { color:var(--dim); font-size:11px; margin-top:10px; line-height:1.5; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="side">
+    <h1>Trace footprint</h1>
+    <div class="sub">Load the real Grundriss, click wall corners in order, then scale it.</div>
+
+    <div class="label">1 · Floorplan image</div>
+    <input type="file" id="file" accept="image/*">
+    <input type="file" id="file2" accept="image/*" style="display:none">
+
+    <div class="label">2 · Calibrate (pick one)</div>
+    <div class="row"><span class="k">target floor area</span><span class="v" id="target">56.10 m²</span></div>
+    <input type="number" id="area" value="56.10" step="0.01" title="atelier area from the BBK listing">
+    <button id="btn-area">Scale by area = <span id="arealbl">56.10</span> m²</button>
+    <button id="btn-ref">Scale by a known edge (click 2 points, enter metres)</button>
+    <input type="number" id="refm" placeholder="edge length in metres" step="0.01">
+
+    <div class="label">3 · Corners</div>
+    <button id="btn-undo">Undo last corner</button>
+    <button id="btn-clear">Clear all</button>
+
+    <div class="label">Result</div>
+    <div class="row"><span class="k">corners</span><span class="v" id="npts">0</span></div>
+    <div class="row"><span class="k">px area</span><span class="v" id="pxarea">—</span></div>
+    <div class="row"><span class="k">scale</span><span class="v" id="scale">—</span></div>
+    <div class="row"><span class="k">area @ scale</span><span class="v" id="marea">—</span></div>
+    <div class="row"><span class="k">status</span><span class="v" id="status">—</span></div>
+
+    <table id="edges"><thead><tr><th>#</th><th>edge</th><th>m</th></tr></thead><tbody></tbody></table>
+
+    <div class="label">4 · Use it</div>
+    <button id="btn-export">Save plan.json (download)</button>
+    <button id="btn-to3d">Open in 3D planner</button>
+    <div id="hint">
+      Zoom: wheel · Pan: drag with space or right-drag.<br>
+      Corners must be clicked in one direction (clockwise or counter-clockwise) around the room outline.
+    </div>
+  </div>
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const stage = document.getElementById('stage');
+
+let img = null;
+let view = { x: 0, y: 0, s: 1 };        // pan + zoom
+let points = [];                         // image-space corners {x,y}
+let scale = null;                        // metres per pixel
+let mode = 'corners';                    // 'corners' | 'ref'
+let refPick = [];
+
+const TARGET_AREA = () => parseFloat(document.getElementById('area').value) || 56.1;
+
+function resize() {
+  const r = stage.getBoundingClientRect();
+  const dpr = Math.min(devicePixelRatio, 2);
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+addEventListener('resize', resize);
+
+function fit() {
+  if (!img) return;
+  const r = stage.getBoundingClientRect();
+  view.s = Math.min(r.width / img.width, r.height / img.height) * 0.94;
+  view.x = (r.width - img.width * view.s) / 2;
+  view.y = (r.height - img.height * view.s) / 2;
+}
+
+const toScreen = (p) => ({ x: p.x * view.s + view.x, y: p.y * view.s + view.y });
+const toImage = (p) => ({ x: (p.x - view.x) / view.s, y: (p.y - view.y) / view.s });
+
+function polyArea(ps) {                    // shoelace, px²
+  let a = 0;
+  for (let i = 0; i < ps.length; i++) {
+    const p = ps[i], q = ps[(i + 1) % ps.length];
+    a += p.x * q.y - q.x * p.y;
+  }
+  return Math.abs(a) / 2;
+}
+
+function edgeLengths(ps, sc) {
+  const out = [];
+  for (let i = 0; i < ps.length; i++) {
+    const p = ps[i], q = ps[(i + 1) % ps.length];
+    out.push(Math.hypot(q.x - p.x, q.y - p.y) * (sc || 1));
+  }
+  return out;
+}
+
+function draw() {
+  const r = stage.getBoundingClientRect();
+  ctx.clearRect(0, 0, r.width, r.height);
+  if (img) {
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, view.x, view.y, img.width * view.s, img.height * view.s);
+  }
+
+  if (points.length) {
+    ctx.beginPath();
+    points.forEach((p, i) => {
+      const s = toScreen(p);
+      i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y);
+    });
+    if (points.length > 2) ctx.closePath();
+    ctx.strokeStyle = '#c8a05a'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(200,160,90,0.12)';
+    if (points.length > 2) ctx.fill();
+  }
+
+  points.forEach((p, i) => {
+    const s = toScreen(p);
+    ctx.beginPath(); ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#c8a05a'; ctx.fill();
+    ctx.fillStyle = '#e6e4e0'; ctx.font = '11px ui-monospace, monospace';
+    ctx.fillText(String(i + 1), s.x + 7, s.y - 6);
+  });
+
+  if (points.length > 2) {
+    const lens = edgeLengths(points, scale);
+    for (let i = 0; i < points.length; i++) {
+      const a = toScreen(points[i]), b = toScreen(points[(i + 1) % points.length]);
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const txt = scale ? lens[i].toFixed(2) + ' m' : (Math.hypot(b.x - a.x, b.y - a.y) / view.s).toFixed(0) + ' px';
+      ctx.fillStyle = 'rgba(17,18,20,0.82)';
+      const w = ctx.measureText(txt).width + 6;
+      ctx.fillRect(mx - w / 2, my - 8, w, 14);
+      ctx.fillStyle = '#e6e4e0';
+      ctx.fillText(txt, mx - w / 2 + 3, my + 2);
+    }
+  }
+
+  if (refPick.length === 2) {
+    const a = toScreen(refPick[0]), b = toScreen(refPick[1]);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = '#7fb48a'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  refresh();
+}
+
+function refresh() {
+  const px = points.length > 2 ? polyArea(points) : 0;
+  document.getElementById('npts').textContent = points.length;
+  document.getElementById('pxarea').textContent = px ? px.toFixed(0) + ' px²' : '—';
+  document.getElementById('scale').textContent = scale ? (scale * 1000).toFixed(1) + ' mm/px' : '—';
+  const mArea = scale && px ? px * scale * scale : null;
+  const mA = document.getElementById('marea');
+  mA.textContent = mArea ? mArea.toFixed(2) + ' m²' : '—';
+
+  const st = document.getElementById('status');
+  if (!scale) { st.textContent = 'not scaled'; st.className = 'v warn'; }
+  else if (points.length < 3) { st.textContent = 'need 3+ corners'; st.className = 'v warn'; }
+  else {
+    const err = Math.abs(mArea - TARGET_AREA()) / TARGET_AREA();
+    st.textContent = err < 0.03 ? 'good' : (err < 0.1 ? 'check' : 'off by ' + (err * 100).toFixed(0) + '%');
+    st.className = 'v ' + (err < 0.03 ? 'ok' : 'warn');
+  }
+
+  const tb = document.querySelector('#edges tbody');
+  tb.innerHTML = '';
+  if (points.length > 1) {
+    const lens = edgeLengths(points, scale);
+    lens.forEach((L, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${i + 1}</td><td>${i + 1}→${((i + 1) % points.length) + 1}</td><td class="n">${scale ? L.toFixed(2) : L.toFixed(0) + ' px'}</td>`;
+      tb.appendChild(tr);
+    });
+  }
+}
+
+// ---- interaction ----
+let panning = false, panStart = null, spaceDown = false;
+
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const before = toImage({ x: mx, y: my });
+  view.s *= e.deltaY < 0 ? 1.12 : 1 / 1.12;
+  view.s = Math.max(0.02, Math.min(20, view.s));
+  const after = toImage({ x: mx, y: my });
+  view.x += (after.x - before.x) * view.s;
+  view.y += (after.y - before.y) * view.s;
+  draw();
+}, { passive: false });
+
+stage.addEventListener('pointerdown', (e) => {
+  if (e.button === 1 || e.button === 2 || spaceDown) {
+    panning = true;
+    panStart = { x: e.clientX - view.x, y: e.clientY - view.y };
+    stage.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (e.button !== 0) return;
+  const r = stage.getBoundingClientRect();
+  const p = toImage({ x: e.clientX - r.left, y: e.clientY - r.top });
+
+  if (mode === 'ref') {
+    refPick.push(p);
+    if (refPick.length === 2) {
+      const L = Math.hypot(refPick[1].x - refPick[0].x, refPick[1].y - refPick[0].y);
+      const m = parseFloat(document.getElementById('refm').value);
+      if (m > 0 && L > 0) scale = m / L;
+      mode = 'corners';
+      document.getElementById('btn-ref').textContent = 'Scale by a known edge (click 2 points, enter metres)';
+    }
+  } else {
+    points.push(p);
+  }
+  draw();
+});
+
+stage.addEventListener('pointermove', (e) => {
+  if (!panning) return;
+  view.x = e.clientX - panStart.x;
+  view.y = e.clientY - panStart.y;
+  draw();
+});
+addEventListener('pointerup', () => { panning = false; });
+stage.addEventListener('contextmenu', e => e.preventDefault());
+
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { spaceDown = true; e.preventDefault(); }
+  if (e.key === 'Backspace') { e.preventDefault(); points.pop(); draw(); }
+});
+addEventListener('keyup', (e) => { if (e.code === 'Space') spaceDown = false; });
+
+// ---- buttons ----
+document.getElementById('file').addEventListener('change', (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f);
+  const im = new Image();
+  im.onload = () => { img = im; points = []; scale = null; fit(); draw(); };
+  im.src = url;
+});
+
+document.getElementById('btn-area').addEventListener('click', () => {
+  if (points.length < 3) { alert('Click the corners first.'); return; }
+  const px = polyArea(points);
+  scale = Math.sqrt(TARGET_AREA() / px);
+  draw();
+});
+
+document.getElementById('btn-ref').addEventListener('click', () => {
+  mode = mode === 'ref' ? 'corners' : 'ref';
+  refPick = [];
+  document.getElementById('btn-ref').textContent = mode === 'ref'
+    ? '…click 2 points on a known edge'
+    : 'Scale by a known edge (click 2 points, enter metres)';
+  draw();
+});
+
+document.getElementById('btn-undo').addEventListener('click', () => { points.pop(); draw(); });
+document.getElementById('btn-clear').addEventListener('click', () => { points = []; refPick = []; scale = null; draw(); });
+document.getElementById('area').addEventListener('input', (e) => {
+  document.getElementById('arealbl').textContent = e.target.value;
+  document.getElementById('target').textContent = e.target.value + ' m²';
+  draw();
+});
+
+// ---- export ----
+function buildPlan() {
+  if (points.length < 3 || !scale) { alert('Need 3+ corners and a scale.'); return null; }
+  // normalise: origin at min corner, metres, y-down image -> z-forward
+  const minX = Math.min(...points.map(p => p.x)), minY = Math.min(...points.map(p => p.y));
+  const footprint = points.map(p => [
+    +((p.x - minX) * scale).toFixed(3),
+    +((p.y - minY) * scale).toFixed(3)
+  ]);
+  return {
+    name: 'GD309',
+    subtitle: 'Gottlieb-Dunkel-Str. 43-44 · 3. OG Westflügel',
+    ceiling: 3.0,
+    floorArea: +(polyArea(points) * scale * scale).toFixed(2),
+    provenance: 'Traced from the BBK Grundriss — verify wall lines and window positions on site.',
+    footprint,
+    windows: [],
+    door: null,
+    columns: []
+  };
+}
+
+document.getElementById('btn-export').addEventListener('click', () => {
+  const p = buildPlan(); if (!p) return;
+  const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'plan.json';
+  a.click();
+});
+
+document.getElementById('btn-to3d').addEventListener('click', () => {
+  const p = buildPlan(); if (!p) return;
+  localStorage.setItem('studioBBK.plan', JSON.stringify(p));
+  location.href = 'index.html';
+});
+
+resize();
+</script>
+</body>
+</html>

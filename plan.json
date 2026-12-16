@@ -1,0 +1,30 @@
+{
+  "name": "GD309",
+  "subtitle": "Gottlieb-Dunkel-Str. 43-44 · 3. OG Westflügel",
+  "ceiling": 3.0,
+  "floorArea": 56.10,
+  "provenance": "Footprint traced from the BBK Lageplan highlight (area 56.5 m² measured vs 56.10 m² listing, 0.7%). Windows/door from Grundriss detail + interior photo. Sill/head heights estimated from photo — verify on site 16.11.",
+  "footprint": [
+    [0.0, 0.0],
+    [10.03, 0.0],
+    [5.67, 7.46],
+    [4.96, 7.07],
+    [0.0, 7.07]
+  ],
+  "walls_note": "wall0=S (glazed), wall1=SE diagonal (glazed), wall2=NE chamfer, wall3=corridor (door at west end), wall4=W party wall",
+  "windows": [
+    { "wall": 0, "u0": 0.49, "u1": 1.80, "sill": 0.87, "top": 2.30 },
+    { "wall": 0, "u0": 2.29, "u1": 3.60, "sill": 0.87, "top": 2.30 },
+    { "wall": 0, "u0": 4.09, "u1": 5.40, "sill": 0.87, "top": 2.30 },
+    { "wall": 0, "u0": 5.89, "u1": 7.20, "sill": 0.87, "top": 2.30 },
+    { "wall": 0, "u0": 7.69, "u1": 9.00, "sill": 0.87, "top": 2.30 },
+    { "wall": 1, "u0": 0.49, "u1": 1.80, "sill": 0.87, "top": 2.30 },
+    { "wall": 1, "u0": 2.29, "u1": 3.60, "sill": 0.87, "top": 2.30 },
+    { "wall": 1, "u0": 4.09, "u1": 5.40, "sill": 0.87, "top": 2.30 },
+    { "wall": 1, "u0": 5.89, "u1": 7.20, "sill": 0.87, "top": 2.30 }
+  ],
+  "door": { "wall": 3, "u0": 3.96, "width": 1.0, "top": 2.1 },
+  "columns": [
+    { "wall": 4, "u0": 1.47, "u1": 2.18, "depth": 0.28 }
+  ]
+}

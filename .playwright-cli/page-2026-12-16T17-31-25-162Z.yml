@@ -1,0 +1,48 @@
+- generic [active] [ref=f5e1]:
+  - generic [ref=f5e3]:
+    - generic [ref=f5e4]: GD309 — 56.1 m²
+    - generic [ref=f5e5]: Gottlieb-Dunkel-Str. 43-44 · 3. OG Westflügel
+    - generic [ref=f5e6]: PLACEHOLDER footprint — not measured. Open trace.html and click the wall corners on the real Grundriss to replace it.
+  - generic [ref=f5e7]:
+    - generic [ref=f5e8]:
+      - generic [ref=f5e9]: View
+      - button "Cutaway orbit 1" [ref=f5e10] [cursor=pointer]:
+        - text: Cutaway orbit
+        - generic [ref=f5e11]: "1"
+      - button "Stand inside" [ref=f5e12] [cursor=pointer]
+      - button "Top / plan" [ref=f5e13] [cursor=pointer]
+      - button "Walk (WASD)" [ref=f5e14] [cursor=pointer]
+    - generic [ref=f5e15]:
+      - generic [ref=f5e16]: Scene
+      - button "Ceiling" [ref=f5e17] [cursor=pointer]
+      - button "Floor grid" [ref=f5e18] [cursor=pointer]
+      - button "Human scale" [ref=f5e19] [cursor=pointer]
+      - button "Measure" [ref=f5e20] [cursor=pointer]
+    - generic [ref=f5e21]:
+      - generic [ref=f5e22]: Add
+      - button "Table 1.8×0.8" [ref=f5e23] [cursor=pointer]
+      - button "Worktop 2.4×0.7" [ref=f5e24] [cursor=pointer]
+      - button "Shelving 1.0×0.35" [ref=f5e25] [cursor=pointer]
+      - button "Desk 1.4×0.7" [ref=f5e26] [cursor=pointer]
+      - button "Sofa 2.0×0.9" [ref=f5e27] [cursor=pointer]
+      - button "Easel" [ref=f5e28] [cursor=pointer]
+      - button "Plant" [ref=f5e29] [cursor=pointer]
+      - button "Machine 1.2×0.8" [ref=f5e30] [cursor=pointer]
+    - generic [ref=f5e31]:
+      - generic [ref=f5e32]: Reset
+      - button "Clear furniture" [ref=f5e33] [cursor=pointer]
+      - button "Reload plan.json" [ref=f5e34] [cursor=pointer]
+  - generic [ref=f5e35]:
+    - generic [ref=f5e36]:
+      - generic [ref=f5e37]: ceiling
+      - generic [ref=f5e38]: 3 m
+    - generic [ref=f5e39]:
+      - generic [ref=f5e40]: floor area
+      - generic [ref=f5e41]: 56.1 m²
+    - generic [ref=f5e42]:
+      - generic [ref=f5e43]: footprint
+      - generic [ref=f5e44]: 4 corners
+    - generic [ref=f5e45]:
+      - generic [ref=f5e46]: measure
+      - generic [ref=f5e47]: —
+  - generic [ref=f5e48]: drag empty space to orbit · click a piece to select · drag it to move · R rotates (Shift = 15°) · Del removes · Esc exits walk mode
