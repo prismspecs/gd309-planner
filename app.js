@@ -351,6 +351,7 @@ function addPartition(x1, z1, x2, z2, h) {
   mesh.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.userData = { kind: 'partition', w: len, d: 0.12 };
+  pushUndo();
   partitions.add(mesh);
   select(mesh);
   save();
@@ -384,21 +385,16 @@ const CONFIGS = {
 function applyConfig(name) {
   const cfg = CONFIGS[name];
   if (!cfg) return;
+  pushUndo();
   partitions.clear();
   select(null);
-  for (const w of cfg) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.len, w.h, 0.12), matPartition);
-    mesh.position.set(w.x, w.h / 2, w.z);
-    mesh.rotation.y = w.rot;
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.userData = { kind: 'partition', w: w.len, d: 0.12 };
-    partitions.add(mesh);
-  }
+  for (const w of cfg) partitions.add(buildPartitionMesh(w));
   save();
 }
 
 function addFurniture(type, x = center2.x, z = center2.y) {
   const p = PRESETS[type]; if (!p) return;
+  pushUndo();
   const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.72, metalness: 0.05 });
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), mat);
   mesh.position.set(x, p.h / 2, z);
@@ -451,19 +447,69 @@ function select(mesh) {
   } else outline.visible = false;
 }
 
+function buildFurnitureMesh(it) {
+  const p = PRESETS[it.type]; if (!p) return null;
+  const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.72 });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), mat);
+  mesh.position.set(it.x, p.h / 2, it.z);
+  mesh.rotation.y = it.rot || 0;
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.userData = { kind: 'furniture', type: it.type, w: p.w, h: p.h, d: p.d };
+  return mesh;
+}
+
+function buildPartitionMesh(w) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.len, w.h, 0.12), matPartition);
+  mesh.position.set(w.x, w.h / 2, w.z);
+  mesh.rotation.y = w.rot || 0;
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.userData = { kind: 'partition', w: w.len, d: 0.12 };
+  return mesh;
+}
+
+// ---------- undo / redo ----------
+function snapshot() {
+  return {
+    items: furniture.children.map(m => ({
+      type: m.userData.type,
+      x: +m.position.x.toFixed(3), z: +m.position.z.toFixed(3),
+      rot: +m.rotation.y.toFixed(4)
+    })),
+    walls: partitions.children.map(m => ({
+      x: +m.position.x.toFixed(3), z: +m.position.z.toFixed(3),
+      rot: +m.rotation.y.toFixed(4), len: +m.geometry.parameters.width.toFixed(3),
+      h: +m.geometry.parameters.height.toFixed(2)
+    }))
+  };
+}
+const undoStack = [], redoStack = [];
+function pushUndo() {
+  undoStack.push(JSON.stringify(snapshot()));
+  if (undoStack.length > 60) undoStack.shift();
+  redoStack.length = 0;
+}
+function applySnapshot(s) {
+  furniture.clear(); partitions.clear(); select(null);
+  for (const it of s.items) { const m = buildFurnitureMesh(it); if (m) furniture.add(m); }
+  for (const w of s.walls) partitions.add(buildPartitionMesh(w));
+  localStorage.setItem('studioBBK.items', JSON.stringify(s.items));
+  localStorage.setItem('studioBBK.partitions', JSON.stringify(s.walls));
+}
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(JSON.stringify(snapshot()));
+  applySnapshot(JSON.parse(undoStack.pop()));
+}
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(JSON.stringify(snapshot()));
+  applySnapshot(JSON.parse(redoStack.pop()));
+}
+
 function save() {
-  const items = furniture.children.map(m => ({
-    type: m.userData.type,
-    x: +m.position.x.toFixed(3), z: +m.position.z.toFixed(3),
-    rot: +m.rotation.y.toFixed(4)
-  }));
-  localStorage.setItem('studioBBK.items', JSON.stringify(items));
-  const walls = partitions.children.map(m => ({
-    x: +m.position.x.toFixed(3), z: +m.position.z.toFixed(3),
-    rot: +m.rotation.y.toFixed(4), len: +m.geometry.parameters.width.toFixed(3),
-    h: +m.geometry.parameters.height.toFixed(2)
-  }));
-  localStorage.setItem('studioBBK.partitions', JSON.stringify(walls));
+  const s = snapshot();
+  localStorage.setItem('studioBBK.items', JSON.stringify(s.items));
+  localStorage.setItem('studioBBK.partitions', JSON.stringify(s.walls));
 }
 
 function restore() {
@@ -561,6 +607,7 @@ canvas.addEventListener('pointerdown', (ev) => {
   const obj = pick(ev);
   select(obj);
   if (obj) {
+    pushUndo(); // dragged without moving? pointerup drops the no-op entry
     dragging = obj;
     orbit.enabled = false;
     canvas.setPointerCapture(ev.pointerId);
@@ -599,23 +646,35 @@ canvas.addEventListener('pointermove', (ev) => {
 });
 
 addEventListener('pointerup', () => {
-  if (dragging) { dragging = null; orbit.enabled = true; save(); }
+  if (dragging) {
+    dragging = null; orbit.enabled = true; save();
+    // click without movement: drop the no-op undo entry
+    const s = JSON.stringify(snapshot());
+    if (undoStack.length && undoStack[undoStack.length - 1] === s) undoStack.pop();
+  }
 });
 
 addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && wallMode) { exitWallMode(); return; }
   if (ev.key === 'Enter' && wallMode) { exitWallMode(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
+    const k = ev.key.toLowerCase();
+    if (k === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
+    if (k === 'y') { ev.preventDefault(); redo(); return; }
+  }
   if (walking && /^[wasd]$/i.test(ev.key)) { keys[ev.key.toLowerCase()] = true; return; }
   if (!selected) return;
   if (ev.key === 'r' || ev.key === 'R') {
     const nr = selected.rotation.y + (ev.shiftKey ? Math.PI / 12 : Math.PI / 36);
     if (cornersInside(selected, selected.position.x, selected.position.z, nr)) {
+      pushUndo();
       selected.rotation.y = nr;
       outline.box.setFromObject(selected); save();
     }
   }
   if (ev.key === 'Delete' || ev.key === 'Backspace') {
-    furniture.remove(selected); select(null); save();
+    pushUndo();
+    (selected.parent || furniture).remove(selected); select(null); save();
   }
 });
 addEventListener('keyup', (ev) => { if (/^[wasd]$/i.test(ev.key)) keys[ev.key.toLowerCase()] = false; });
@@ -667,7 +726,7 @@ function updateCutaway() {
 
 const HINT_HTML = `
   <b>drag</b> empty space to orbit · <b>click</b> a piece to select · <b>drag</b> it to move ·
-  <b>R</b> rotates (Shift = 15°) · <b>Del</b> removes · <b>Esc</b> exits walk mode or cancels wall tool
+  <b>R</b> rotates (Shift = 15°) · <b>Del</b> removes · <b>Ctrl+Z</b> undo · <b>Esc</b> exits walk / cancels wall tool
 `;
 document.getElementById('hint').innerHTML = HINT_HTML;
 
@@ -679,12 +738,14 @@ const ui = {
   'btn-grid': () => { gridGroup.visible = !gridGroup.visible; },
   'btn-figure': () => { figure.visible = !figure.visible; },
   'btn-windows': () => setWindowsEnabled(!windowsEnabled),
+  'btn-undo': () => undo(),
+  'btn-redo': () => redo(),
   'btn-measure': () => { measuring = !measuring; measureA = null; measureLine.visible = false; document.getElementById('measure-out').textContent = '—'; },
   'btn-wall': () => { exitWallMode(); enterWallMode(3.0); },
   'btn-halfwall': () => { exitWallMode(); enterWallMode(1.2); },
   'cfg-open': () => applyConfig('open'),
   'cfg-two': () => applyConfig('two'),
-  'btn-clear': () => { furniture.clear(); select(null); save(); },
+  'btn-clear': () => { pushUndo(); furniture.clear(); select(null); save(); },
   'btn-reset-plan': () => { localStorage.removeItem(STORE); location.reload(); }
 };
 for (const [id, fn] of Object.entries(ui)) {

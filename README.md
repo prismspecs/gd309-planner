@@ -41,6 +41,8 @@ Partition layouts can be edited freely after applying (see wall tool below).
 - **Windows toggle** (SCENE group): default **off** = openings are bare holes; **on** =
   double-casement sashes swung open 40° into the room
 - **Measure:** two-point distances on the floor
+- **Undo / redo:** `Ctrl+Z` / `Ctrl+Y` (or the SCENE buttons) — covers adding, moving, rotating,
+  deleting furniture and partitions, wall drawing, layout switches, and Clear (60 steps)
 - Everything persists in your browser's localStorage only — nothing is uploaded
 
 ## Light
