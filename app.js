@@ -299,6 +299,38 @@ function exitWallMode() {
   document.getElementById('hint').innerHTML = HINT_HTML;
 }
 
+// named layout configurations — areas verified against the traced polygon:
+//   open:   56.5 m²
+//   two:    ~28.3 m² each (partition on the half-area line z=3.095, 1.8 m passage at west)
+//   shared: full half-area line (28.24 | 28.24) + N-S split of the south half at x=4.56
+//           -> two 14.1 m² windowed studios around a 28.2 m² shared band (door opens into it)
+const CONFIGS = {
+  open: [],
+  two: [
+    { x: 5.01, z: 3.10, rot: 0, len: 6.42, h: 3.0 }
+  ],
+  shared: [
+    { x: 4.11, z: 3.10, rot: 0, len: 8.22, h: 3.0 },
+    { x: 4.56, z: 1.55, rot: -Math.PI / 2, len: 3.10, h: 3.0 }
+  ]
+};
+
+function applyConfig(name) {
+  const cfg = CONFIGS[name];
+  if (!cfg) return;
+  partitions.clear();
+  select(null);
+  for (const w of cfg) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.len, w.h, 0.12), matPartition);
+    mesh.position.set(w.x, w.h / 2, w.z);
+    mesh.rotation.y = w.rot;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData = { kind: 'partition', w: w.len, d: 0.12 };
+    partitions.add(mesh);
+  }
+  save();
+}
+
 function addFurniture(type, x = center2.x, z = center2.y) {
   const p = PRESETS[type]; if (!p) return;
   const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.72, metalness: 0.05 });
@@ -540,6 +572,9 @@ const ui = {
   'btn-measure': () => { measuring = !measuring; measureA = null; measureLine.visible = false; document.getElementById('measure-out').textContent = '—'; },
   'btn-wall': () => { exitWallMode(); enterWallMode(3.0); },
   'btn-halfwall': () => { exitWallMode(); enterWallMode(1.2); },
+  'cfg-open': () => applyConfig('open'),
+  'cfg-two': () => applyConfig('two'),
+  'cfg-shared': () => applyConfig('shared'),
   'btn-clear': () => { furniture.clear(); select(null); save(); },
   'btn-reset-plan': () => { localStorage.removeItem(STORE); location.reload(); }
 };
