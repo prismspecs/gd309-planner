@@ -85,6 +85,7 @@ scene.add(floor);
 const ceiling = new THREE.Mesh(floorGeo.clone(), new THREE.MeshStandardMaterial({ color: 0xeeece7, roughness: 0.95, side: THREE.DoubleSide }));
 ceiling.position.y = H;
 ceiling.visible = false;
+ceiling.castShadow = false; // never blocks the sun, visible or not
 scene.add(ceiling);
 
 // 0.5 m reference grid drawn as lines (cheap, crisp)
@@ -634,12 +635,27 @@ function setCam(dx, dy, dz) {
   orbit.update();
 }
 
-// hide walls that sit between the camera and the room, so "outside" views look in
+// hide walls that sit between the camera and the room, but keep their SHADOWS:
+// three's shadow pass skips objects the main camera can't see (it tests main-camera layers),
+// so instead of hiding we swap in a material that writes nothing — invisible, still casting
+const matHidden = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function setWallHidden(w, hidden) {
+  w.traverse(o => {
+    if (!o.isMesh) return;
+    if (hidden) {
+      if (!o.userData._mat) o.userData._mat = o.material;
+      o.material = matHidden;
+    } else if (o.userData._mat) {
+      o.material = o.userData._mat;
+      delete o.userData._mat;
+    }
+  });
+}
 function updateCutaway() {
-  if (!cutaway) { walls.forEach(w => (w.visible = true)); return; }
+  if (!cutaway) { walls.forEach(w => setWallHidden(w, false)); return; }
   walls.forEach(w => {
     const camRel = new THREE.Vector2(camera.position.x - w.userData.mid.x, camera.position.z - w.userData.mid.y);
-    w.visible = w.userData.normal.dot(camRel) <= 0.001;
+    setWallHidden(w, w.userData.normal.dot(camRel) > 0.001);
   });
 }
 
