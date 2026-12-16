@@ -17,6 +17,8 @@ available 01.02.2027).
 - **Windows** (sill ≈ 0.87 m, head ≈ 2.30 m, from the interior photo) with radiators
   under each — 5 south, 4 diagonal
 - Ceiling 3.00 m, door ~1.0 m at the west end of the corridor wall
+- **Windows toggle** (SCENE group): default **off** = the openings are bare holes; on =
+  double-casement sashes, swung open 40° into the room
 - The **amber partition** is a proposal: placed so that, extended wall-to-wall,
   it splits the floor into 28.24 + 28.24 m²; as drawn it stops 1.80 m short of the
   west wall, leaving a passage from the door.

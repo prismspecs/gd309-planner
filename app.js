@@ -26,11 +26,11 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 1.15;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x111214);
+scene.background = new THREE.Color(0x9ec7e8); // sunny sky
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 500);
 
@@ -54,8 +54,8 @@ const walk = new PointerLockControls(camera, canvas);
 let walking = false;
 
 // ---------- lights ----------
-scene.add(new THREE.HemisphereLight(0xbcd2e8, 0x35342f, 1.15));
-const sun = new THREE.DirectionalLight(0xfff2dd, 2.1);
+scene.add(new THREE.HemisphereLight(0xd6e6f6, 0x55524a, 1.4)); // sunny
+const sun = new THREE.DirectionalLight(0xfff3da, 3.0);
 sun.position.set(center2.x + span, H * 4, center2.y + span);
 sun.target.position.set(center2.x, 0, center2.y);
 sun.castShadow = true;
@@ -107,11 +107,12 @@ const wallGroups = new THREE.Group();
 scene.add(wallGroups);
 const T = 0.22; // wall thickness
 
-// casement sashes: two leaves per window, hinged at the jambs, swing inward when open
+// casement sashes: two leaves per window, hinged at the jambs; disable entirely
+// for bare openings (default — "essentially no windows")
 const matFrame = new THREE.MeshStandardMaterial({ color: 0xf0efe9, roughness: 0.55 });
 const OPEN_ANGLE = THREE.MathUtils.degToRad(40);
 const openableLeaves = []; // { group, closed, open }
-let windowsOpen = localStorage.getItem('studioBBK.windowsOpen') !== '0'; // default: open
+let windowsEnabled = localStorage.getItem('studioBBK.windows') === 'on'; // default: off (bare holes)
 
 
 function wallSegment(a, b, thickness, y0, y1, mat) {
@@ -205,11 +206,12 @@ function makeCasements(group, at, o, nrm) {
   buildLeaf(o.u1, true);
 }
 
-function setWindowsOpen(open) {
-  windowsOpen = open;
-  localStorage.setItem('studioBBK.windowsOpen', open ? '1' : '0');
+function setWindowsEnabled(on) {
+  windowsEnabled = on;
+  localStorage.setItem('studioBBK.windows', on ? 'on' : 'off');
   const btn = document.getElementById('btn-windows');
-  if (btn) btn.textContent = open ? 'Windows: open' : 'Windows: closed';
+  for (const leaf of openableLeaves) leaf.g.visible = on;
+  if (btn) btn.textContent = on ? 'Windows: on' : 'Windows: off';
 }
 
 // fixed elements: radiators under windows + column pilasters, read from plan.json
@@ -255,7 +257,7 @@ for (const col of plan.columns || []) {
 // ground outside so the windows look onto something
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(400, 400),
-  new THREE.MeshStandardMaterial({ color: 0x232527, roughness: 1 })
+  new THREE.MeshStandardMaterial({ color: 0x6b675e, roughness: 1 })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.position.set(center2.x, -0.02, center2.y);
@@ -654,7 +656,7 @@ const ui = {
   'btn-ceiling': () => { ceiling.visible = !ceiling.visible; },
   'btn-grid': () => { gridGroup.visible = !gridGroup.visible; },
   'btn-figure': () => { figure.visible = !figure.visible; },
-  'btn-windows': () => setWindowsOpen(!windowsOpen),
+  'btn-windows': () => setWindowsEnabled(!windowsEnabled),
   'btn-measure': () => { measuring = !measuring; measureA = null; measureLine.visible = false; document.getElementById('measure-out').textContent = '—'; },
   'btn-wall': () => { exitWallMode(); enterWallMode(3.0); },
   'btn-halfwall': () => { exitWallMode(); enterWallMode(1.2); },
@@ -702,8 +704,7 @@ function tick() {
   updateCutaway();
   // casement sashes spring toward their target angle
   for (const leaf of openableLeaves) {
-    const tgt = windowsOpen ? leaf.open : leaf.closed;
-    leaf.current += (tgt - leaf.current) * Math.min(1, dt * 5);
+    leaf.current += (leaf.open - leaf.current) * Math.min(1, dt * 5);
     leaf.g.rotation.y = leaf.current;
   }
   if (selected) outline.box.setFromObject(selected);
@@ -718,7 +719,7 @@ addEventListener('resize', () => {
 
 restore();
 views.cutaway();
-setWindowsOpen(windowsOpen);
+setWindowsEnabled(windowsEnabled);
 tick();
 
 // expose for smoke tests
