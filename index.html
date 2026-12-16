@@ -35,7 +35,7 @@
   #provenance { font-size: 11px; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--accent); color: var(--dim); }
   #provenance[data-state="placeholder"] { border-left-color: #a04b3c; color: #c98d80; }
 
-  #tools { left: 16px; top: 84px; width: 208px; padding: 10px; }
+  #tools { left: 16px; top: 84px; width: 208px; padding: 10px; bottom: 60px; overflow-y: auto; overscroll-behavior: none; }
   .group { margin-bottom: 12px; }
   .group:last-child { margin-bottom: 0; }
   .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim); margin-bottom: 6px; }
@@ -89,6 +89,7 @@
     <button id="btn-ceiling">Ceiling</button>
     <button id="btn-grid">Floor grid</button>
     <button id="btn-figure">Human scale</button>
+    <button id="btn-windows">Windows: open</button>
     <button id="btn-measure">Measure</button>
   </div>
   <div class="group">
@@ -106,8 +107,8 @@
     <button data-add="easel">Easel</button>
     <button data-add="plant">Plant</button>
     <button data-add="saw">Machine 1.2×0.8</button>
-    <button id="btn-wall">Stud wall 3.0 m — click 2 pts</button>
-    <button id="btn-halfwall">Half wall 1.2 m — click 2 pts</button>
+    <button id="btn-wall">Draw walls (3.0 m)</button>
+    <button id="btn-halfwall">Draw half walls (1.2 m)</button>
   </div>
   <div class="group">
     <div class="label">Reset</div>
@@ -135,6 +136,10 @@
     "three/addons/": "./vendor/addons/"
   }
 }
+</script>
+<script>
+  // the UI is a fixed overlay: never let button-scrolling displace the canvas
+  addEventListener('scroll', () => scrollTo(0, 0));
 </script>
 <script type="module" src="app.js"></script>
 <script type="module">

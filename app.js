@@ -107,6 +107,13 @@ const wallGroups = new THREE.Group();
 scene.add(wallGroups);
 const T = 0.22; // wall thickness
 
+// casement sashes: two leaves per window, hinged at the jambs, swing inward when open
+const matFrame = new THREE.MeshStandardMaterial({ color: 0xf0efe9, roughness: 0.55 });
+const OPEN_ANGLE = THREE.MathUtils.degToRad(40);
+const openableLeaves = []; // { group, closed, open }
+let windowsOpen = localStorage.getItem('studioBBK.windowsOpen') !== '0'; // default: open
+
+
 function wallSegment(a, b, thickness, y0, y1, mat) {
   const dx = b.x - a.x, dz = b.y - a.y;
   const len = Math.hypot(dx, dz);
@@ -150,8 +157,8 @@ for (let i = 0; i < pts.length; i++) {
     if (o.kind === 'window') {
       if (o.sill > 0) { const m = wallSegment(at(o.u0), at(o.u1), T, 0, o.sill, matWall); if (m) group.add(m); }
       if (o.top < H) { const m = wallSegment(at(o.u0), at(o.u1), T, o.top, H, matWall); if (m) group.add(m); }
-      const glass = wallSegment(at(o.u0), at(o.u1), 0.06, o.sill + 0.02, o.top - 0.02, matGlass);
-      if (glass) { glass.castShadow = false; group.add(glass); }
+      // two casement leaves hinged at the outer edges, opening into the room
+      makeCasements(group, at, o, nrm);
     } else {
       if (o.top < H) { const m = wallSegment(at(o.u0), at(o.u1), T, o.top, H, matWall); if (m) group.add(m); }
     }
@@ -162,6 +169,47 @@ for (let i = 0; i < pts.length; i++) {
   group.userData = { wallIndex: i, normal: nrm, mid: new THREE.Vector2((a.x + b.x) / 2, (a.y + b.y) / 2) };
   wallGroups.add(group);
   walls.push(group);
+}
+
+function makeCasements(group, at, o, nrm) {
+  const w = (o.u1 - o.u0) / 2 - 0.02;
+  const hgt = o.top - o.sill;
+  const off = nrm.clone().multiplyScalar(T / 2 - 0.06);  // sash sits near the outer face
+  const buildLeaf = (uHinge, mirrored) => {
+    const hinge = at(uHinge);
+    const g = new THREE.Group();
+    g.position.set(hinge.x + off.x, 0, hinge.y + off.y);
+    const wallAngle = -Math.atan2(
+      at(uHinge + 0.1).y - at(uHinge - 0.1).y,
+      at(uHinge + 0.1).x - at(uHinge - 0.1).x
+    );
+    const s = mirrored ? -1 : 1; // local +x direction of the leaf
+    const add = (geo, x, y) => {
+      const m = new THREE.Mesh(geo, matFrame);
+      m.position.set(x, y, 0);
+      m.castShadow = true;
+      g.add(m);
+    };
+    add(new THREE.BoxGeometry(0.055, hgt, 0.06), s * 0.028, o.sill + hgt / 2);
+    add(new THREE.BoxGeometry(0.055, hgt, 0.06), s * (w - 0.028), o.sill + hgt / 2);
+    add(new THREE.BoxGeometry(w - 0.05, 0.05, 0.06), s * w / 2, o.top - 0.025);
+    add(new THREE.BoxGeometry(w - 0.05, 0.07, 0.06), s * w / 2, o.sill + 0.035);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.11, hgt - 0.11, 0.014), matGlass);
+    glass.position.set(s * w / 2, o.sill + hgt / 2, 0);
+    g.add(glass);
+    g.rotation.y = wallAngle;
+    group.add(g);
+    openableLeaves.push({ g, closed: wallAngle, open: wallAngle - s * OPEN_ANGLE, current: wallAngle });
+  };
+  buildLeaf(o.u0, false);
+  buildLeaf(o.u1, true);
+}
+
+function setWindowsOpen(open) {
+  windowsOpen = open;
+  localStorage.setItem('studioBBK.windowsOpen', open ? '1' : '0');
+  const btn = document.getElementById('btn-windows');
+  if (btn) btn.textContent = open ? 'Windows: open' : 'Windows: closed';
 }
 
 // fixed elements: radiators under windows + column pilasters, read from plan.json
@@ -269,14 +317,26 @@ function snapPoint(p) {
   return best;
 }
 
-let wallMode = null; // null | { h, start }
+let wallMode = null; // null | { h, last }
 const wallMarker = new THREE.Mesh(new THREE.SphereGeometry(0.06), matPartition);
+wallMarker.name = 'wallMarker';
 wallMarker.visible = false;
 scene.add(wallMarker);
+// rubber-band preview for the wall being drawn (unit box, scaled per segment)
+const wallPreview = new THREE.Mesh(
+  new THREE.BoxGeometry(1, 1, 0.12),
+  new THREE.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.7, transparent: true, opacity: 0.45 })
+);
+wallPreview.visible = false;
+scene.add(wallPreview);
 
 function addPartition(x1, z1, x2, z2, h) {
   const len = Math.hypot(x2 - x1, z2 - z1);
-  if (len < 0.1) return;
+  if (len < 0.1) return false;
+  // endpoints must be inside the room or on a wall line (within 15 cm)
+  for (const [px, pz] of [[x1, z1], [x2, z2]]) {
+    if (!inFootprint(px, pz) && distToBoundary(px, pz) > 0.15) return false;
+  }
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, h, 0.12), matPartition);
   mesh.position.set((x1 + x2) / 2, h / 2, (z1 + z2) / 2);
   mesh.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
@@ -285,17 +345,20 @@ function addPartition(x1, z1, x2, z2, h) {
   partitions.add(mesh);
   select(mesh);
   save();
+  return true;
 }
 
 function enterWallMode(h) {
-  wallMode = { h, start: null };
+  wallMode = { h, last: null };
   wallMarker.visible = false;
-  document.getElementById('hint').innerHTML = '<b>stud wall</b> — click first point… (Esc cancels)';
+  wallPreview.visible = false;
+  document.getElementById('hint').innerHTML = '<b>drawing walls</b> — click to place each segment… Enter/Esc to finish';
 }
 
 function exitWallMode() {
   wallMode = null;
   wallMarker.visible = false;
+  wallPreview.visible = false;
   document.getElementById('hint').innerHTML = HINT_HTML;
 }
 
@@ -352,8 +415,18 @@ function inFootprint(x, z) {
   }
   return inside;
 }
+function distToBoundary(x, z) {
+  let best = Infinity;
+  for (let i = 0, j = FP.length - 1; i < FP.length; j = i++) {
+    const a = FP[i], b = FP[j];
+    const abx = b.x - a.x, abz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * abx + (z - a.z) * abz) / (abx * abx + abz * abz)));
+    best = Math.min(best, Math.hypot(x - (a.x + abx * t), z - (a.z + abz * t)));
+  }
+  return best;
+}
 function cornersInside(mesh, x, z, rot) {
-  const hw = mesh.userData.w / 2 * 0.98, hd = mesh.userData.d / 2 * 0.98;
+  const hw = Math.max(0.01, mesh.userData.w / 2 - 0.015), hd = Math.max(0.01, mesh.userData.d / 2 - 0.015);
   const c = Math.cos(rot), s = Math.sin(rot);
   for (const [ux, uz] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]]) {
     if (!inFootprint(x + ux * c + uz * s, z - ux * s + uz * c)) return false;
@@ -433,27 +506,32 @@ const measureLine = new THREE.Line(
 measureLine.visible = false;
 scene.add(measureLine);
 
-function pick(ev) {
+function updateRay(ev) {
   const r = canvas.getBoundingClientRect();
   ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
+}
+
+function pick(ev) {
+  updateRay(ev);
   const hits = ray.intersectObjects([...furniture.children, ...partitions.children], false);
   return hits[0]?.object ?? null;
 }
 
 canvas.addEventListener('pointerdown', (ev) => {
   if (walking || ev.button !== 0) return;
+  updateRay(ev);
   if (wallMode) {
     if (!ray.ray.intersectPlane(plane, hitPoint)) return;
     const p = snapPoint({ x: hitPoint.x, z: hitPoint.z });
-    if (!wallMode.start) {
-      wallMode.start = p;
+    if (!wallMode.last) {
+      wallMode.last = p;
       wallMarker.position.set(p.x, 0.06, p.z);
       wallMarker.visible = true;
-      document.getElementById('hint').innerHTML = '<b>stud wall</b> — click second point… (Esc cancels)';
+      document.getElementById('hint').innerHTML = '<b>drawing walls</b> — click to place next segment… Enter to finish';
     } else {
-      addPartition(wallMode.start.x, wallMode.start.z, p.x, p.z, wallMode.h);
-      exitWallMode();
+      const ok = addPartition(wallMode.last.x, wallMode.last.z, p.x, p.z, wallMode.h);
+      wallMode.last = ok ? p : wallMode.last; // chain continues from the placed end
     }
     return;
   }
@@ -484,11 +562,23 @@ canvas.addEventListener('pointerdown', (ev) => {
 });
 
 canvas.addEventListener('pointermove', (ev) => {
+  if (wallMode && wallMode.last) {
+    updateRay(ev);
+    if (ray.ray.intersectPlane(plane, hitPoint)) {
+      const p = snapPoint({ x: hitPoint.x, z: hitPoint.z });
+      const len = Math.hypot(p.x - wallMode.last.x, p.z - wallMode.last.z);
+      if (len > 0.05) {
+        wallPreview.scale.set(len, wallMode.h, 1);
+        wallPreview.position.set((wallMode.last.x + p.x) / 2, wallMode.h / 2, (wallMode.last.z + p.z) / 2);
+        wallPreview.rotation.y = -Math.atan2(p.z - wallMode.last.z, p.x - wallMode.last.x);
+        wallPreview.visible = true;
+      } else wallPreview.visible = false;
+    }
+    return;
+  }
   if (!dragging) return;
   // re-project the CURRENT cursor, not the ray captured at pointerdown
-  const r = canvas.getBoundingClientRect();
-  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-  ray.setFromCamera(ndc, camera);
+  updateRay(ev);
   if (ray.ray.intersectPlane(plane, hitPoint)) {
     const nx = hitPoint.x + dragOffset.x, nz = hitPoint.z + dragOffset.z;
     if (cornersInside(dragging, nx, nz, dragging.rotation.y)) {
@@ -505,6 +595,7 @@ addEventListener('pointerup', () => {
 
 addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && wallMode) { exitWallMode(); return; }
+  if (ev.key === 'Enter' && wallMode) { exitWallMode(); return; }
   if (walking && /^[wasd]$/i.test(ev.key)) { keys[ev.key.toLowerCase()] = true; return; }
   if (!selected) return;
   if (ev.key === 'r' || ev.key === 'R') {
@@ -563,6 +654,7 @@ const ui = {
   'btn-ceiling': () => { ceiling.visible = !ceiling.visible; },
   'btn-grid': () => { gridGroup.visible = !gridGroup.visible; },
   'btn-figure': () => { figure.visible = !figure.visible; },
+  'btn-windows': () => setWindowsOpen(!windowsOpen),
   'btn-measure': () => { measuring = !measuring; measureA = null; measureLine.visible = false; document.getElementById('measure-out').textContent = '—'; },
   'btn-wall': () => { exitWallMode(); enterWallMode(3.0); },
   'btn-halfwall': () => { exitWallMode(); enterWallMode(1.2); },
@@ -608,6 +700,12 @@ function tick() {
     orbit.update();
   }
   updateCutaway();
+  // casement sashes spring toward their target angle
+  for (const leaf of openableLeaves) {
+    const tgt = windowsOpen ? leaf.open : leaf.closed;
+    leaf.current += (tgt - leaf.current) * Math.min(1, dt * 5);
+    leaf.g.rotation.y = leaf.current;
+  }
   if (selected) outline.box.setFromObject(selected);
   renderer.render(scene, camera);
 }
@@ -620,7 +718,15 @@ addEventListener('resize', () => {
 
 restore();
 views.cutaway();
+setWindowsOpen(windowsOpen);
 tick();
 
 // expose for smoke tests
-window.__studio = { scene, camera, renderer, plan, furniture, addFurniture, views, orbit, figure };
+window.__studio = { scene, camera, renderer, plan, furniture, addFurniture, views, orbit, figure,
+  state: () => ({
+    wallMode: !!wallMode, last: wallMode?.last ?? null,
+    marker: !!scene.getObjectByName('wallMarker')?.visible,
+    rayO: ray.ray.origin.toArray().map(v => +v.toFixed(2)),
+    rayD: ray.ray.direction.toArray().map(v => +v.toFixed(2)),
+    measuring
+  }) };

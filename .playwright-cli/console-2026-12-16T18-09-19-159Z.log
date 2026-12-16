@@ -1,0 +1,30 @@
+[      95ms] ReferenceError: Cannot access 'matFrame' before initialization
+    at add (http://localhost:8081/app.js:187:37)
+    at buildLeaf (http://localhost:8081/app.js:192:5)
+    at makeCasements (http://localhost:8081/app.js:203:3)
+    at http://localhost:8081/app.js:154:7
+[      95ms] [ERROR] Failed to load resource: the server responded with a status of 404 (File not found) @ http://localhost:8081/favicon.ico:1
+[  176672ms] NotFoundError: Failed to execute 'setPointerCapture' on 'Element': No active pointer with the given id is found.
+    at HTMLCanvasElement.onPointerDown (http://localhost:8081/vendor/addons/controls/OrbitControls.js:1000:22)
+    at fire (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:3:35)
+    at eval (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:5:3)
+    at eval (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:12:3)
+    at eval (eval at evaluate (:370:30), <anonymous>:2:29)
+    at UtilityScript.evaluate (<anonymous>:372:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+[  176672ms] NotFoundError: Failed to execute 'setPointerCapture' on 'Element': No active pointer with the given id is found.
+    at HTMLCanvasElement.onPointerDown (http://localhost:8081/vendor/addons/controls/OrbitControls.js:1000:22)
+    at fire (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:3:35)
+    at eval (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:7:3)
+    at eval (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:12:3)
+    at eval (eval at evaluate (:370:30), <anonymous>:2:29)
+    at UtilityScript.evaluate (<anonymous>:372:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+[  176673ms] NotFoundError: Failed to execute 'setPointerCapture' on 'Element': No active pointer with the given id is found.
+    at HTMLCanvasElement.onPointerDown (http://localhost:8081/vendor/addons/controls/OrbitControls.js:1000:22)
+    at fire (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:3:35)
+    at eval (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:8:3)
+    at eval (eval at <anonymous> (eval at evaluate (:370:30)), <anonymous>:12:3)
+    at eval (eval at evaluate (:370:30), <anonymous>:2:29)
+    at UtilityScript.evaluate (<anonymous>:372:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
