@@ -1,0 +1,55 @@
+- generic [ref=e1]:
+  - generic [ref=e3]:
+    - generic [ref=e4]: GD309 — 56.1 m²
+    - generic [ref=e5]: Gottlieb-Dunkel-Str. 43-44 · 3. OG Westflügel
+    - generic [ref=e6]: Footprint traced from the BBK Lageplan highlight (area 56.5 m² measured vs 56.10 m² listing, 0.7%). Windows/door from Grundriss detail + interior photo. Sill/head heights estimated from photo — verify on site 16.11.
+  - generic [ref=e7]:
+    - generic [ref=e8]:
+      - generic [ref=e9]: View
+      - button "Cutaway orbit 1" [ref=e10] [cursor=pointer]:
+        - text: Cutaway orbit
+        - generic [ref=e11]: "1"
+      - button "Stand inside" [ref=e12] [cursor=pointer]
+      - button "Top / plan" [ref=e13] [cursor=pointer]
+      - button "Walk (WASD)" [ref=e14] [cursor=pointer]
+    - generic [ref=e15]:
+      - generic [ref=e16]: Scene
+      - button "Ceiling" [ref=e17] [cursor=pointer]
+      - button "Floor grid" [ref=e18] [cursor=pointer]
+      - button "Human scale" [ref=e19] [cursor=pointer]
+      - button "Measure" [ref=e20] [cursor=pointer]
+    - generic [ref=e21]:
+      - generic [ref=e22]: Layouts
+      - button "Open floor · 56.5 m²" [active] [ref=e23] [cursor=pointer]
+      - button "Two studios · 28.3 + 28.2" [ref=e24] [cursor=pointer]
+      - button "Shared + 2 rooms · 28.2 + 14.1×2" [ref=e25] [cursor=pointer]
+    - generic [ref=e26]:
+      - generic [ref=e27]: Add
+      - button "Table 1.8×0.8" [ref=e28] [cursor=pointer]
+      - button "Worktop 2.4×0.7" [ref=e29] [cursor=pointer]
+      - button "Shelving 1.0×0.35" [ref=e30] [cursor=pointer]
+      - button "Desk 1.4×0.7" [ref=e31] [cursor=pointer]
+      - button "Sofa 2.0×0.9" [ref=e32] [cursor=pointer]
+      - button "Easel" [ref=e33] [cursor=pointer]
+      - button "Plant" [ref=e34] [cursor=pointer]
+      - button "Machine 1.2×0.8" [ref=e35] [cursor=pointer]
+      - button "Stud wall 3.0 m — click 2 pts" [ref=e36] [cursor=pointer]
+      - button "Half wall 1.2 m — click 2 pts" [ref=e37] [cursor=pointer]
+    - generic [ref=e38]:
+      - generic [ref=e39]: Reset
+      - button "Clear furniture" [ref=e40] [cursor=pointer]
+      - button "Reload plan.json" [ref=e41] [cursor=pointer]
+  - generic [ref=e42]:
+    - generic [ref=e43]:
+      - generic [ref=e44]: ceiling
+      - generic [ref=e45]: 3 m
+    - generic [ref=e46]:
+      - generic [ref=e47]: floor area
+      - generic [ref=e48]: 56.1 m²
+    - generic [ref=e49]:
+      - generic [ref=e50]: footprint
+      - generic [ref=e51]: 5 corners
+    - generic [ref=e52]:
+      - generic [ref=e53]: measure
+      - generic [ref=e54]: —
+  - generic [ref=e55]: drag empty space to orbit · click a piece to select · drag it to move · R rotates (Shift = 15°) · Del removes · Esc exits walk mode or cancels wall tool
